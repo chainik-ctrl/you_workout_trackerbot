@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Дневник тренировок</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(at 0% 0%, #fde2e4 0px, transparent 50%),
+        radial-gradient(at 100% 0%, #e0e7ff 0px, transparent 50%),
+        radial-gradient(at 100% 100%, #d1fae5 0px, transparent 50%),
+        radial-gradient(at 0% 100%, #fef3c7 0px, transparent 50%),
+        #f8fafc;
+      background-attachment: fixed;
+      color: #1e293b;
+      padding-bottom: 92px;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.62);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 8px 32px rgba(31, 41, 55, 0.06);
+    }
+    .glass-strong {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 12px 40px rgba(31, 41, 55, 0.08);
+    }
+    .glass-input {
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      transition: all 0.15s ease;
+    }
+    .glass-input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .set-done {
+      background: rgba(209, 250, 229, 0.65) !important;
+      border-color: rgba(16, 185, 129, 0.35) !important;
+    }
+    .modal-enter {
+      animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-anim {
+      animation: toastIn 0.25s ease-out;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <div class="max-w-lg mx-auto px-4 pt-4">
+    <header class="flex items-center justify-between mb-4">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-slate-800" id="headerTitle">Тренировка</h1>
+        <p class="text-xs text-slate-500 font-medium" id="headerSubtitle">Выберите день в календаре</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="goToToday()" class="glass px-3 py-2 rounded-2xl text-xs font-semibold text-slate-700 active:scale-95 transition">Сегодня</button>
+        <button onclick="openCustomExerciseModal()" class="glass px-3 py-2 rounded-2xl text-xs font-semibold text-indigo-600 active:scale-95 transition flex items-center gap-1"><span>+ Своё</span></button>
+      </div>
+    </header>
+
+    <main id="view-workout" class="space-y-4">
+      <section class="glass rounded-3xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <button onclick="changeMonth(-1)" class="w-10 h-10 rounded-2xl glass flex items-center justify-center text-slate-700 active:scale-95 transition" aria-label="Предыдущий месяц">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="text-center">
+            <div class="text-base font-bold text-slate-800 capitalize" id="calendarMonthLabel">Декабрь 2026</div>
+          </div>
+          <button onclick="changeMonth(1)" class="w-10 h-10 rounded-2xl glass flex items-center justify-center text-slate-700 active:scale-95 transition" aria-label="Следующий месяц">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400 mb-1.5">
+          <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div class="text-rose-400">Сб</div><div class="text-rose-400">Вс</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+      </section>
+
+      <section class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-800" id="selectedDayLabel">Сегодня</h2>
+          <p class="text-xs text-slate-500" id="selectedDayStats">Нет записанных упражнений</p>
+        </div>
+        <button onclick="openExercisePicker()" class="px-4 py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold shadow-lg shadow-indigo-500/25 active:scale-95 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>Добавить упражнение</span>
+        </button>
+      </section>
+
+      <section id="workoutList" class="space-y-3 pb-4"></section>
+    </main>
+
+    <main id="view-exercises" class="hidden space-y-4">
+      <div class="glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5">
+        <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+        <input id="exerciseSearch" type="text" placeholder="Поиск упражнения или мышцы..." oninput="renderLibrary()" class="bg-transparent w-full text-sm text-slate-800 placeholder-slate-400 focus:outline-none">
+        <button onclick="clearSearch()" id="clearSearchBtn" class="hidden text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+      <div id="groupTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="libraryList" class="space-y-3 pb-4"></div>
+    </main>
+
+    <main id="view-history" class="hidden space-y-4">
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="glass rounded-2xl p-3 text-center">
+          <div class="text-xl font-bold text-slate-800" id="statWorkouts">0</div>
+          <div class="text-[11px] font-medium text-slate-500">Тренировок</div>
+        </div>
+        <div class="glass rounded-2xl p-3 text-center">
+          <div class="text-xl font-bold text-indigo-600" id="statSets">0</div>
+          <div class="text-[11px] font-medium text-slate-500">Подходов</div>
+        </div>
+        <div class="glass rounded-2xl p-3 text-center">
+          <div class="text-xl font-bold text-emerald-600" id="statVolume">0 т</div>
+          <div class="text-[11px] font-medium text-slate-500">Тоннаж</div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="exportBackup()" class="flex-1 glass py-2.5 rounded-2xl text-xs font-semibold text-slate-700 active:scale-95 transition">Экспорт JSON</button>
+        <label class="flex-1 glass py-2.5 rounded-2xl text-xs font-semibold text-indigo-600 text-center cursor-pointer active:scale-95 transition">
+          Импорт JSON
+          <input type="file" accept="application/json" onchange="importBackup(event)" class="hidden" />
+        </label>
+      </div>
+      <div id="historyList" class="space-y-3 pb-4"></div>
+    </main>
+  </div>
+
+  <nav class="fixed bottom-0 left-0 right-0 z-30 px-4 pb-3 pt-1 pointer-events-none">
+    <div class="max-w-lg mx-auto glass-strong rounded-3xl p-1.5 flex items-center justify-around pointer-events-auto">
+      <button onclick="switchTab('workout')" id="nav-workout" class="flex-1 py-2.5 px-2 rounded-2xl flex flex-col items-center gap-1 text-indigo-600 bg-white/75 shadow-sm transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span class="text-[11px] font-semibold">Тренировка</span>
+      </button>
+      <button onclick="switchTab('exercises')" id="nav-exercises" class="flex-1 py-2.5 px-2 rounded-2xl flex flex-col items-center gap-1 text-slate-500 transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+        <span class="text-[11px] font-semibold">Упражнения</span>
+      </button>
+      <button onclick="switchTab('history')" id="nav-history" class="flex-1 py-2.5 px-2 rounded-2xl flex flex-col items-center gap-1 text-slate-500 transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="text-[11px] font-semibold">История</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event, 'detailModal')">
+    <div class="glass-strong w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto p-5 modal-enter">
+      <div id="detailPhotoWrap" class="relative w-full h-48 rounded-2xl overflow-hidden mb-4 bg-slate-50 border border-slate-200/80 shadow-inner">
+        <img id="detailPhoto" src="" alt="" class="hidden w-full h-full object-contain bg-white" />
+        <div class="img-fallback w-full h-full"></div>
+        <button onclick="closeModal('detailModal')" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/85 backdrop-blur-md flex items-center justify-center text-slate-700 hover:text-slate-900 shadow-sm shrink-0">✕</button>
+      </div>
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <div id="detailIcon" class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 bg-indigo-50 text-indigo-600"></div>
+          <div>
+            <h3 id="detailTitle" class="text-lg font-bold text-slate-800 leading-tight"></h3>
+            <div id="detailEquipment" class="text-xs text-slate-500 font-medium mt-0.5"></div>
+          </div>
+        </div>
+      </div>
+      <div class="mb-4 space-y-2">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Основные мышцы</div>
+          <div id="detailPrimary" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Вспомогательные мышцы</div>
+          <div id="detailSecondary" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      <div class="bg-white/60 rounded-2xl p-4 mb-4 border border-white/80">
+        <div class="text-sm font-bold text-slate-800 mb-2">Техника выполнения</div>
+        <ol id="detailSteps" class="space-y-2 text-sm text-slate-700 list-decimal list-inside"></ol>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2.5">
+        <a id="detailYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="py-3 px-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-rose-500/20 active:scale-95 transition">Видео (YouTube)</a>
+        <a id="detailPhotoSearchLink" href="#" target="_blank" rel="noopener noreferrer" class="py-3 px-3 rounded-2xl bg-white/85 hover:bg-white text-slate-700 border border-slate-200/80 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">Фото техники</a>
+      </div>
+      <button id="detailAddBtn" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold shadow-lg shadow-indigo-500/20 active:scale-95 transition">+ Добавить в тренировку</button>
+    </div>
+  </div>
+
+  <!-- Picker Modal -->
+  <div id="pickerModal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event, 'pickerModal')">
+    <div class="glass-strong w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col p-5 modal-enter">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-800">Добавить в тренировку</h3>
+          <p class="text-xs text-slate-500" id="pickerDateLabel"></p>
+        </div>
+        <button onclick="closeModal('pickerModal')" class="w-9 h-9 rounded-full bg-white/70 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+      <div class="glass-input rounded-2xl px-3.5 py-2.5 flex items-center gap-2 mb-3">
+        <input id="pickerSearch" type="text" placeholder="Поиск упражнения..." oninput="renderPickerList()" class="bg-transparent w-full text-sm focus:outline-none">
+      </div>
+      <div id="pickerGroupTabs" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2 shrink-0"></div>
+      <div id="pickerList" class="overflow-y-auto space-y-2 flex-1 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Custom Exercise Modal -->
+  <div id="customModal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event, 'customModal')">
+    <div class="glass-strong w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 modal-enter">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-800">Своё упражнение</h3>
+        <button onclick="closeModal('customModal')" class="w-9 h-9 rounded-full bg-white/70 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveCustomExercise(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Название упражнения</label>
+          <input id="customName" type="text" required placeholder="Например: Тяга гантелей к подбородку" class="glass-input w-full rounded-2xl px-3.5 py-3 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Группа мышц</label>
+            <select id="customGroup" class="glass-input w-full rounded-2xl px-3 py-3 text-sm">
+              <option value="chest">Грудные</option>
+              <option value="back">Спина</option>
+              <option value="legs">Ноги</option>
+              <option value="shoulders">Плечи</option>
+              <option value="arms">Руки</option>
+              <option value="core">Корпус / Пресс</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Инвентарь</label>
+            <select id="customEquipment" class="glass-input w-full rounded-2xl px-3 py-3 text-sm">
+              <option value="Гантели">Гантели</option>
+              <option value="Тренажёр">Тренажёр</option>
+              <option value="Блок">Блок</option>
+              <option value="Свой вес">Свой вес</option>
+              <option value="Штанга">Штанга</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Основные мышцы (через запятую)</label>
+          <input id="customPrimary" type="text" placeholder="Средние дельты, трапеции" class="glass-input w-full rounded-2xl px-3.5 py-3 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Ссылка на фото упражнения (необязательно)</label>
+          <input id="customPhoto" type="url" placeholder="https://example.com/photo.jpg" class="glass-input w-full rounded-2xl px-3.5 py-3 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Заметка по технике (необязательно)</label>
+          <textarea id="customNote" rows="2" placeholder="Кратко опишите ключевой момент выполнения..." class="glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"></textarea>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-semibold shadow-lg shadow-indigo-500/25 active:scale-95 transition">Сохранить упражнение</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-800/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl backdrop-blur-md toast-anim"></div>
+
+  <script>
+    const STORAGE_KEY = 'workout_diary_macos_glass_v1';
+
+    const GROUPS = [
+      { id: 'all', name: 'Все', color: 'bg-slate-200/80 text-slate-700', dot: '#64748b', softBg: 'bg-slate-100', text: 'text-slate-600' },
+      { id: 'chest', name: 'Грудные', color: 'bg-rose-100 text-rose-700', dot: '#f43f5e', softBg: 'bg-rose-50', text: 'text-rose-500' },
+      { id: 'back', name: 'Спина', color: 'bg-sky-100 text-sky-700', dot: '#0ea5e9', softBg: 'bg-sky-50', text: 'text-sky-500' },
+      { id: 'legs', name: 'Ноги', color: 'bg-emerald-100 text-emerald-700', dot: '#10b981', softBg: 'bg-emerald-50', text: 'text-emerald-500' },
+      { id: 'shoulders', name: 'Плечи', color: 'bg-amber-100 text-amber-700', dot: '#f59e0b', softBg: 'bg-amber-50', text: 'text-amber-500' },
+      { id: 'arms', name: 'Руки', color: 'bg-violet-100 text-violet-700', dot: '#8b5cf6', softBg: 'bg-violet-50', text: 'text-violet-500' },
+      { id: 'core', name: 'Корпус', color: 'bg-teal-100 text-teal-700', dot: '#14b8a6', softBg: 'bg-teal-50', text: 'text-teal-500' }
+    ];
+    const GROUP_MAP = Object.fromEntries(GROUPS.map(g => [g.id, g]));
+
+    const DEFAULT_EXERCISES = [
+      { id: 'c12', group: 'chest', name: 'Жим штанги лёжа', equipment: 'Штанга', primary: ['Большая грудная'], secondary: ['Трицепс', 'Передние дельты'], steps: ['Сведите лопатки, упритесь стопами в пол.', 'Опустите гриф к нижней части груди.', 'Выжмите вверх без отрыва таза.'] },
+      { id: 'c13', group: 'chest', name: 'Жим штанги на наклонной скамье', equipment: 'Штанга', primary: ['Верх грудных'], secondary: ['Передние дельты', 'Трицепс'], steps: ['Установите скамью под 30°.', 'Опустите штангу к верху груди.', 'Выжмите вверх.'] },
+      { id: 'c1', group: 'chest', name: 'Жим гантелей лёжа', equipment: 'Гантели', primary: ['Большая грудная'], secondary: ['Передние дельты', 'Трицепс'], steps: ['Лягте на скамью, сведите лопатки.', 'Опустите гантели к груди.', 'Выжмите вверх.'] },
+      { id: 'c2', group: 'chest', name: 'Жим в тренажёре сидя', equipment: 'Тренажёр', primary: ['Большая грудная'], secondary: ['Трицепс', 'Передние дельты'], steps: ['Рукояти на уровне груди.', 'Выжмите вперёд.', 'Плавно верните.'] },
+      { id: 'c4', group: 'chest', name: 'Сведение рук в тренажёре «Бабочка»', equipment: 'Тренажёр', primary: ['Большая грудная'], secondary: ['Передние дельты'], steps: ['Спина прижата к спинке.', 'Сведите руки перед собой.', 'Задержитесь на секунду.'] },
+      { id: 'b11', group: 'back', name: 'Тяга штанги в наклоне', equipment: 'Штанга', primary: ['Широчайшие', 'Середина спины'], secondary: ['Бицепс', 'Поясница'], steps: ['Наклон ~45°, спина ровная.', 'Тяните гриф к низу живота.', 'Плавно опускайте.'] },
+      { id: 'b12', group: 'back', name: 'Становая тяга со штангой', equipment: 'Штанга', primary: ['Разгибатели спины', 'Ягодицы'], secondary: ['Бицепс бедра', 'Трапеции'], steps: ['Гриф близко к голеням.', 'Толкайте пол ногами.', 'Выпрямитесь вверху.'] },
+      { id: 'b1', group: 'back', name: 'Тяга верхнего блока к груди', equipment: 'Блок', primary: ['Широчайшие'], secondary: ['Бицепс', 'Ромбовидные'], steps: ['Хват шире плеч.', 'Тяните к верху груди.', 'Плавно отпустите.'] },
+      { id: 'b2', group: 'back', name: 'Тяга горизонтального блока к поясу', equipment: 'Блок', primary: ['Широчайшие', 'Середина спины'], secondary: ['Бицепс'], steps: ['Спина ровная.', 'Тяните к животу.', 'Сведите лопатки.'] },
+      { id: 'b3', group: 'back', name: 'Тяга гантели одной рукой в наклоне', equipment: 'Гантели', primary: ['Широчайшие'], secondary: ['Бицепс', 'Задняя дельта'], steps: ['Упор в скамью.', 'Тяните гантель к поясу.', 'Не разворачивайте корпус.'] },
+      { id: 'l12', group: 'legs', name: 'Приседания со штангой на плечах', equipment: 'Штанга', primary: ['Квадрицепсы', 'Ягодицы'], secondary: ['Бицепс бедра', 'Корпус'], steps: ['Гриф на трапециях.', 'Приседайте до параллели.', 'Вставайте всей стопой.'] },
+      { id: 'l1', group: 'legs', name: 'Жим ногами в тренажёре', equipment: 'Тренажёр', primary: ['Квадрицепсы', 'Ягодицы'], secondary: ['Бицепс бедра'], steps: ['Стопы на ширине плеч.', 'Опустите до 90°.', 'Выжмите вверх.'] },
+      { id: 'l2', group: 'legs', name: 'Разгибание ног сидя', equipment: 'Тренажёр', primary: ['Квадрицепсы'], secondary: [], steps: ['Валик над стопами.', 'Разогните ноги.', 'Плавно опустите.'] },
+      { id: 'l3', group: 'legs', name: 'Сгибание ног лёжа/сидя', equipment: 'Тренажёр', primary: ['Бицепс бедра'], secondary: ['Икры'], steps: ['Таз прижат.', 'Согните ноги.', 'Верните обратно.'] },
+      { id: 's11', group: 'shoulders', name: 'Армейский жим штанги стоя', equipment: 'Штанга', primary: ['Передние и средние дельты'], secondary: ['Трицепс', 'Корпус'], steps: ['Гриф на уровне ключиц.', 'Выжмите строго вверх.', 'Опустите к груди.'] },
+      { id: 's2', group: 'shoulders', name: 'Махи гантелями в стороны', equipment: 'Гантели', primary: ['Средние дельты'], secondary: ['Трапеции'], steps: ['Локти слегка согнуты.', 'Поднимите до уровня плеч.', 'Плавно опустите.'] },
+      { id: 's7', group: 'shoulders', name: 'Тяга каната к лицу (Face Pull)', equipment: 'Блок', primary: ['Задние дельты'], secondary: ['Трапеции'], steps: ['Блок на уровне лица.', 'Тяните ко лбу.', 'Сведите лопатки.'] },
+      { id: 'a10', group: 'arms', name: 'Подъём штанги на бицепс стоя', equipment: 'Штанга', primary: ['Бицепс'], secondary: ['Предплечья'], steps: ['Локти у корпуса.', 'Поднимите гриф.', 'Опустите без рывков.'] },
+      { id: 'a11', group: 'arms', name: 'Французский жим со штангой лёжа', equipment: 'Штанга', primary: ['Трицепс'], secondary: ['Локтевые мышцы'], steps: ['Узкий хват.', 'Сгибайте только локти.', 'Разогните вверх.'] },
+      { id: 'a3', group: 'arms', name: 'Разгибание на трицепс в блоке', equipment: 'Блок', primary: ['Трицепс'], secondary: [], steps: ['Локти зафиксированы.', 'Разогните вниз.', 'Верните до 90°.'] },
+      { id: 'cr1', group: 'core', name: 'Скручивания в тренажёре на пресс', equipment: 'Тренажёр', primary: ['Прямая мышца живота'], secondary: [], steps: ['Возьмитесь за рукояти.', 'Скрутите корпус вниз.', 'Плавно вернитесь.'] },
+      { id: 'cr4', group: 'core', name: 'Планка', equipment: 'Свой вес', primary: ['Пресс', 'Глубокие мышцы кора'], secondary: ['Плечи'], steps: ['Тело в прямой линии.', 'Не прогибайте поясницу.', 'Дышите ровно.'] }
+    ];
+
+    function formatDateKey(dt) {
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    const nowInit = new Date();
+    const state = {
+      currentTab: 'workout',
+      calYear: nowInit.getFullYear(),
+      calMonth: nowInit.getMonth(),
+      selectedDate: formatDateKey(nowInit),
+      libraryGroup: 'all',
+      pickerGroup: 'all',
+      workouts: {},
+      customExercises: []
+    };
+
+    function getAnatomyDiagramSVG(ex) {
+      const grp = GROUP_MAP[ex.group] || GROUP_MAP.arms;
+      const highlight = '#ef4444';
+      const primaryText = (ex.primary && ex.primary[0]) ? ex.primary[0] : grp.name;
+      const isMachine = ex.equipment === 'Тренажёр' || ex.equipment === 'Блок';
+      const isBarbell = ex.equipment === 'Штанга';
+
+      const machineFrame = (offsetY) => isMachine ? `
+        <g opacity="0.95">
+          <rect x="14" y="10" width="4" height="84" rx="1" fill="#cbd5e1"/>
+          <rect x="82" y="10" width="4" height="84" rx="1" fill="#cbd5e1"/>
+          <rect x="12" y="8" width="76" height="5" rx="1.5" fill="#94a3b8"/>
+          <rect x="16" y="${54 - offsetY}" width="18" height="22" rx="1.5" fill="#1e293b"/>
+          <rect x="42" y="34" width="16" height="32" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.9"/>
+          <rect x="40" y="65" width="20" height="5" rx="2" fill="#475569"/>
+        </g>` : isBarbell ? `
+        <g opacity="0.85">
+          <rect x="20" y="12" width="3.5" height="82" rx="1" fill="#94a3b8"/>
+          <rect x="76.5" y="12" width="3.5" height="82" rx="1" fill="#94a3b8"/>
+          <rect x="42" y="34" width="16" height="32" rx="3" fill="#e2e8f0"/>
+        </g>` : '';
+
+      const muscleMap = {
+        chest: (op) => `<path d="M40 36 Q45 34 50 38 Q55 34 60 36 Q61 44 55 46 Q50 47 50 44 Q50 47 45 46 Q39 44 40 36 Z" fill="${highlight}" opacity="${op}"/>`,
+        back: (op) => `<path d="M38 35 L62 35 L56 56 L44 56 Z" fill="${highlight}" opacity="${op}"/>`,
+        legs: (op) => `<rect x="40.5" y="63" width="7.5" height="22" rx="3.5" fill="${highlight}" opacity="${op}"/><rect x="52" y="63" width="7.5" height="22" rx="3.5" fill="${highlight}" opacity="${op}"/>`,
+        shoulders: (op) => `<circle cx="36.5" cy="36.5" r="5.5" fill="${highlight}" opacity="${op}"/><circle cx="63.5" cy="36.5" r="5.5" fill="${highlight}" opacity="${op}"/>`,
+        arms: (op) => `<rect x="29" y="40" width="5.5" height="14" rx="2.7" fill="${highlight}" opacity="${op}"/><rect x="65.5" y="40" width="5.5" height="14" rx="2.7" fill="${highlight}" opacity="${op}"/>`,
+        core: (op) => `<rect x="43.5" y="44" width="13" height="16" rx="3" fill="${highlight}" opacity="${op}"/>`
+      };
+
+      const renderAthlete = (isPeak) => {
+        const mFn = muscleMap[ex.group] || muscleMap.arms;
+        return `
+          <ellipse cx="50" cy="23" rx="6.2" ry="7.2" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+          <path d="M37 35 Q50 32 63 35 L58 63 Q50 65 42 63 Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+          <rect x="41" y="63" width="7" height="26" rx="3.2" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>
+          <rect x="52" y="63" width="7" height="26" rx="3.2" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>
+          ${mFn(isPeak ? 0.96 : 0.65)}
+        `;
+      };
+
+      return `
+        <svg viewBox="0 0 280 124" class="w-full h-full bg-white" xmlns="http://www.w3.org/2000/svg">
+          <rect width="280" height="124" fill="#ffffff"/>
+          <g transform="translate(14, 6)">
+            <rect x="0" y="0" width="100" height="98" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+            ${machineFrame(0)}
+            ${renderAthlete(false)}
+            <text x="50" y="112" text-anchor="middle" font-size="8.5" font-weight="700" fill="#64748b">СТАРТ</text>
+          </g>
+          <g transform="translate(124, 44)">
+            <circle cx="16" cy="11" r="12" fill="#fee2e2"/>
+            <path d="M10 11h12m-4-4l4 4-4 4" stroke="${highlight}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </g>
+          <g transform="translate(166, 6)">
+            <rect x="0" y="0" width="100" height="98" rx="10" fill="#f8fafc" stroke="#fca5a5" stroke-width="1.2"/>
+            ${machineFrame(12)}
+            ${renderAthlete(true)}
+            <text x="50" y="112" text-anchor="middle" font-size="8" font-weight="700" fill="${highlight}">ПИК: ${primaryText.toUpperCase().slice(0, 15)}</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+    function formatHumanDate(key) {
+      const todayKey = formatDateKey(new Date());
+      if (key === todayKey) return 'Сегодня';
+      return parseDateKey(key).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' });
+    }
+    function getAllExercises() { return [...state.customExercises, ...DEFAULT_EXERCISES]; }
+    function getExerciseById(id) { return getAllExercises().find(e => e.id === id) || null; }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.workouts = parsed.workouts || {};
+          state.customExercises = Array.isArray(parsed.customExercises) ? parsed.customExercises : [];
+        }
+      } catch (e) {}
+    }
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ workouts: state.workouts, customExercises: state.customExercises }));
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify({ workouts: state.workouts, customExercises: state.customExercises }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `workouts_backup_${formatDateKey(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Бэкап сохранён');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (parsed.workouts) state.workouts = parsed.workouts;
+          if (Array.isArray(parsed.customExercises)) state.customExercises = parsed.customExercises;
+          saveData();
+          renderHistory();
+          renderCalendar();
+          renderWorkoutList();
+          showToast('Данные восстановлены');
+        } catch {
+          showToast('Ошибка файла JSON');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function switchTab(tab) {
+      state.currentTab = tab;
+      ['workout', 'exercises', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        btn.classList.toggle('text-indigo-600', t === tab);
+        btn.classList.toggle('bg-white/75', t === tab);
+        btn.classList.toggle('shadow-sm', t === tab);
+        btn.classList.toggle('text-slate-500', t !== tab);
+      });
+      if (tab === 'workout') { renderCalendar(); renderWorkoutList(); }
+      if (tab === 'exercises') { renderGroupTabs(); renderLibrary(); }
+      if (tab === 'history') { renderHistory(); }
+    }
+
+    function changeMonth(delta) {
+      state.calMonth += delta;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderCalendar();
+    }
+    function goToToday() {
+      const now = new Date();
+      state.calYear = now.getFullYear();
+      state.calMonth = now.getMonth();
+      state.selectedDate = formatDateKey(now);
+      switchTab('workout');
+    }
+    function selectDate(key) { state.selectedDate = key; renderCalendar(); renderWorkoutList(); }
+
+    function renderCalendar() {
+      const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+      document.getElementById('calendarMonthLabel').textContent = `${monthNames[state.calMonth]} ${state.calYear}`;
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+      const firstDay = new Date(state.calYear, state.calMonth, 1);
+      const startWeekday = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const todayKey = formatDateKey(new Date());
+
+      for (let i = 0; i < startWeekday; i++) grid.innerHTML += `<div class="h-11"></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isSelected = key === state.selectedDate;
+        const isToday = key === todayKey;
+        const dayWorkouts = state.workouts[key] || [];
+        const colors = [...new Set(dayWorkouts.map(w => GROUP_MAP[getExerciseById(w.exerciseId)?.group]?.dot).filter(Boolean))].slice(0, 3);
+        const dots = colors.map(c => `<span class="w-1.5 h-1.5 rounded-full" style="background:${c}"></span>`).join('');
+        let cls = 'h-11 rounded-2xl flex flex-col items-center justify-center relative transition active:scale-95 text-sm font-semibold ';
+        cls += isSelected ? 'bg-indigo-500 text-white shadow-md shadow-indigo-500/25' : isToday ? 'bg-white/90 text-indigo-600 ring-2 ring-indigo-400/50' : 'text-slate-700 hover:bg-white/60';
+        grid.innerHTML += `<button onclick="selectDate('${key}')" class="${cls}"><span>${d}</span><div class="flex gap-0.5 mt-0.5 h-1.5">${dots}</div></button>`;
+      }
+    }
+
+    function renderWorkoutList() {
+      const list = document.getElementById('workoutList');
+      const items = state.workouts[state.selectedDate] || [];
+      document.getElementById('selectedDayLabel').textContent = formatHumanDate(state.selectedDate);
+      const totalSets = items.reduce((a, b) => a + b.sets.length, 0);
+      const doneSets = items.reduce((a, b) => a + b.sets.filter(s => s.done).length, 0);
+      document.getElementById('selectedDayStats').textContent = items.length ? `${items.length} упр. · ${doneSets}/${totalSets} подходов` : 'Нет записанных упражнений';
+
+      if (!items.length) {
+        list.innerHTML = `<div class="glass rounded-3xl p-8 text-center text-sm text-slate-500">Нажмите «Добавить упражнение», чтобы начать запись.</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map(entry => {
+        const ex = getExerciseById(entry.exerciseId);
+        if (!ex) return '';
+        const grp = GROUP_MAP[ex.group] || GROUP_MAP.arms;
+        const setsHtml = entry.sets.map((s, sIdx) => `
+          <div class="flex items-center gap-2 p-1.5 rounded-2xl ${s.done ? 'set-done' : 'bg-white/55'}">
+            <span class="w-6 text-center text-xs font-bold text-slate-400">${sIdx + 1}</span>
+            <input type="number" step="0.5" value="${s.weight}" placeholder="кг" onchange="updateSet('${entry.uid}', ${sIdx}, 'weight', this.value)" class="glass-input flex-1 rounded-xl px-2 py-2 text-center text-sm font-bold">
+            <input type="number" value="${s.reps}" placeholder="повт" onchange="updateSet('${entry.uid}', ${sIdx}, 'reps', this.value)" class="glass-input flex-1 rounded-xl px-2 py-2 text-center text-sm font-bold">
+            <button onclick="toggleSetDone('${entry.uid}', ${sIdx})" class="w-10 h-10 rounded-xl flex items-center justify-center ${s.done ? 'bg-emerald-500 text-white' : 'bg-white/80 text-slate-400 border'}">✓</button>
+            <button onclick="removeSet('${entry.uid}', ${sIdx})" class="w-8 h-10 text-slate-300 hover:text-rose-500">✕</button>
+          </div>
+        `).join('');
+
+        return `
+          <article class="glass rounded-3xl overflow-hidden space-y-3 pb-4">
+            <div onclick="openDetailModal('${ex.id}')" class="relative w-full h-32 bg-white cursor-pointer border-b border-slate-100">
+              ${ex.photo ? `<img src="${ex.photo}" alt="${ex.name}" class="w-full h-full object-contain">` : getAnatomyDiagramSVG(ex)}
+            </div>
+            <div class="px-4 flex items-center justify-between gap-2">
+              <div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${grp.color}">${grp.name} · ${ex.equipment}</span>
+                <div class="font-bold text-sm text-slate-800 mt-1">${ex.name}</div>
+              </div>
+              <button onclick="removeWorkoutEntry('${entry.uid}')" class="text-xs text-rose-500 font-semibold px-2 py-1">Удалить</button>
+            </div>
+            <div class="px-4 space-y-2">${setsHtml}</div>
+            <div class="flex gap-2 px-4">
+              <button onclick="addSet('${entry.uid}', false)" class="flex-1 py-2.5 rounded-2xl bg-white/75 text-xs font-semibold">+ Подход</button>
+              <button onclick="addSet('${entry.uid}', true)" class="flex-1 py-2.5 rounded-2xl bg-indigo-50 text-indigo-600 text-xs font-semibold">⧉ Копировать</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function addExerciseToDay(exId) {
+      if (!state.workouts[state.selectedDate]) state.workouts[state.selectedDate] = [];
+      state.workouts[state.selectedDate].push({
+        uid: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        exerciseId: exId,
+        sets: [{ weight: '', reps: '12', done: false }, { weight: '', reps: '12', done: false }, { weight: '', reps: '10', done: false }]
+      });
+      saveData();
+      closeModal('pickerModal');
+      closeModal('detailModal');
+      switchTab('workout');
+      showToast('Добавлено в тренировку');
+    }
+    function removeWorkoutEntry(uid) {
+      state.workouts[state.selectedDate] = (state.workouts[state.selectedDate] || []).filter(i => i.uid !== uid);
+      if (!state.workouts[state.selectedDate].length) delete state.workouts[state.selectedDate];
+      saveData(); renderCalendar(); renderWorkoutList();
+    }
+    function addSet(uid, copyPrev) {
+      const entry = (state.workouts[state.selectedDate] || []).find(i => i.uid === uid);
+      if (!entry) return;
+      const last = copyPrev && entry.sets.length ? entry.sets[entry.sets.length - 1] : { weight: '', reps: '10' };
+      entry.sets.push({ weight: last.weight, reps: last.reps, done: false });
+      saveData(); renderWorkoutList();
+    }
+    function updateSet(uid, idx, field, val) {
+      const entry = (state.workouts[state.selectedDate] || []).find(i => i.uid === uid);
+      if (entry?.sets[idx]) { entry.sets[idx][field] = val; saveData(); }
+    }
+    function toggleSetDone(uid, idx) {
+      const entry = (state.workouts[state.selectedDate] || []).find(i => i.uid === uid);
+      if (entry?.sets[idx]) { entry.sets[idx].done = !entry.sets[idx].done; saveData(); renderWorkoutList(); }
+    }
+    function removeSet(uid, idx) {
+      const entry = (state.workouts[state.selectedDate] || []).find(i => i.uid === uid);
+      if (entry) { entry.sets.splice(idx, 1); saveData(); renderWorkoutList(); }
+    }
+
+    function renderGroupTabs() {
+      document.getElementById('groupTabs').innerHTML = GROUPS.map(g => `
+        <button onclick="state.libraryGroup='${g.id}';renderGroupTabs();renderLibrary();" class="px-3.5 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap ${state.libraryGroup === g.id ? 'bg-indigo-500 text-white' : 'glass text-slate-600'}">${g.name}</button>
+      `).join('');
+    }
+    function clearSearch() { document.getElementById('exerciseSearch').value = ''; renderLibrary(); }
+
+    function renderLibrary() {
+      const q = (document.getElementById('exerciseSearch').value || '').trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+      let items = getAllExercises();
+      if (state.libraryGroup !== 'all') items = items.filter(e => e.group === state.libraryGroup);
+      if (q) items = items.filter(e => e.name.toLowerCase().includes(q) || e.primary.join(' ').toLowerCase().includes(q));
+      document.getElementById('libraryList').innerHTML = items.map(ex => {
+        const grp = GROUP_MAP[ex.group] || GROUP_MAP.arms;
+        return `
+          <article class="glass rounded-3xl p-4 space-y-2.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${grp.color}">${grp.name} · ${ex.equipment}</span>
+            <h3 class="font-bold text-sm text-slate-800">${ex.name}</h3>
+            <div onclick="openDetailModal('${ex.id}')" class="w-full h-32 rounded-2xl overflow-hidden border border-slate-200/70 bg-white cursor-pointer">
+              ${ex.photo ? `<img src="${ex.photo}" alt="${ex.name}" class="w-full h-full object-contain">` : getAnatomyDiagramSVG(ex)}
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openDetailModal('${ex.id}')" class="flex-1 py-2.5 rounded-2xl bg-white/75 text-xs font-semibold">Техника</button>
+              <button onclick="addExerciseToDay('${ex.id}')" class="flex-1 py-2.5 rounded-2xl bg-indigo-500 text-white text-xs font-semibold">+ В тренировку</button>
+            </div>
+          </article>
+        `;
+      }).join('') || `<div class="glass rounded-3xl p-8 text-center text-sm text-slate-500">Ничего не найдено</div>`;
+    }
+
+    function renderHistory() {
+      const keys = Object.keys(state.workouts).sort((a, b) => b.localeCompare(a));
+      let sets = 0, vol = 0;
+      keys.forEach(k => (state.workouts[k] || []).forEach(e => e.sets.forEach(s => { if (s.done) { sets++; vol += (parseFloat(s.weight) || 0) * (parseFloat(s.reps) || 0); } })));
+      document.getElementById('statWorkouts').textContent = keys.length;
+      document.getElementById('statSets').textContent = sets;
+      document.getElementById('statVolume').textContent = (vol / 1000).toFixed(1) + ' т';
+      document.getElementById('historyList').innerHTML = keys.map(k => `
+        <article class="glass rounded-3xl p-4">
+          <div class="flex justify-between items-center mb-2">
+            <span class="font-bold text-sm capitalize">${formatHumanDate(k)}</span>
+            <button onclick="state.selectedDate='${k}';switchTab('workout');" class="text-xs text-indigo-600 font-semibold">Открыть →</button>
+          </div>
+          ${(state.workouts[k] || []).map(e => `<div class="text-xs flex justify-between py-1 border-b border-slate-200/40 last:border-0"><span>${getExerciseById(e.exerciseId)?.name || ''}</span><span class="text-slate-500">${e.sets.map(s => `${s.weight||0}×${s.reps||0}`).join(', ')}</span></div>`).join('')}
+        </article>
+      `).join('') || `<div class="glass rounded-3xl p-8 text-center text-sm text-slate-500">История пуста</div>`;
+    }
+
+    function openDetailModal(exId) {
+      const ex = getExerciseById(exId);
+      if (!ex) return;
+      const grp = GROUP_MAP[ex.group] || GROUP_MAP.arms;
+      const photoEl = document.getElementById('detailPhoto');
+      const fb = document.querySelector('#detailPhotoWrap .img-fallback');
+      if (ex.photo) {
+        photoEl.src = ex.photo;
+        photoEl.classList.remove('hidden');
+        fb.innerHTML = '';
+      } else {
+        photoEl.classList.add('hidden');
+        fb.innerHTML = getAnatomyDiagramSVG(ex);
+      }
+      document.getElementById('detailTitle').textContent = ex.name;
+      document.getElementById('detailEquipment').textContent = `Инвентарь: ${ex.equipment}`;
+      document.getElementById('detailPrimary').innerHTML = ex.primary.map(m => `<span class="px-2.5 py-1 rounded-full text-xs font-semibold ${grp.color}">${m}</span>`).join('');
+      document.getElementById('detailSecondary').innerHTML = (ex.secondary || []).map(m => `<span class="px-2.5 py-1 rounded-full text-xs bg-white/80 text-slate-600 border">${m}</span>`).join('') || `<span class="text-xs text-slate-400">Нет</span>`;
+      document.getElementById('detailSteps').innerHTML = (ex.steps || []).map(s => `<li>${s}</li>`).join('');
+      document.getElementById('detailYoutubeLink').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.name + ' техника выполнения');
+      document.getElementById('detailPhotoSearchLink').href = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(ex.name + ' анатомия схема');
+      document.getElementById('detailAddBtn').onclick = () => addExerciseToDay(ex.id);
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function openExercisePicker() {
+      document.getElementById('pickerDateLabel').textContent = formatHumanDate(state.selectedDate);
+      document.getElementById('pickerSearch').value = '';
+      renderPickerGroupTabs(); renderPickerList();
+      document.getElementById('pickerModal').classList.remove('hidden');
+    }
+    function renderPickerGroupTabs() {
+      document.getElementById('pickerGroupTabs').innerHTML = GROUPS.map(g => `<button onclick="state.pickerGroup='${g.id}';renderPickerGroupTabs();renderPickerList();" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap ${state.pickerGroup === g.id ? 'bg-indigo-500 text-white' : 'bg-white/70 text-slate-600'}">${g.name}</button>`).join('');
+    }
+    function renderPickerList() {
+      const q = (document.getElementById('pickerSearch').value || '').trim().toLowerCase();
+      let items = getAllExercises();
+      if (state.pickerGroup !== 'all') items = items.filter(e => e.group === state.pickerGroup);
+      if (q) items = items.filter(e => e.name.toLowerCase().includes(q));
+      document.getElementById('pickerList').innerHTML = items.map(ex => `<button onclick="addExerciseToDay('${ex.id}')" class="w-full text-left p-3 rounded-2xl bg-white/75 hover:bg-white border flex justify-between items-center"><div><div class="font-semibold text-sm">${ex.name}</div><div class="text-[11px] text-slate-500">${GROUP_MAP[ex.group]?.name || ''} · ${ex.equipment}</div></div><span class="text-indigo-600 font-bold">+</span></button>`).join('');
+    }
+
+    function openCustomExerciseModal() { document.getElementById('customModal').classList.remove('hidden'); }
+    function saveCustomExercise(e) {
+      e.preventDefault();
+      state.customExercises.unshift({
+        id: 'custom_' + Date.now(),
+        group: document.getElementById('customGroup').value,
+        name: document.getElementById('customName').value.trim(),
+        equipment: document.getElementById('customEquipment').value,
+        photo: document.getElementById('customPhoto').value.trim(),
+        primary: (document.getElementById('customPrimary').value || 'Целевая мышца').split(',').map(s => s.trim()).filter(Boolean),
+        secondary: [],
+        steps: [document.getElementById('customNote').value.trim() || 'Выполняйте под контролем.']
+      });
+      saveData(); closeModal('customModal'); showToast('Сохранено');
+      if (state.currentTab === 'exercises') renderLibrary();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function closeModalOnBackdrop(e, id) { if (e.target.id === id) closeModal(id); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData(); renderCalendar(); renderWorkoutList(); renderGroupTabs(); renderLibrary();
+    });
+  </script>
+</body>
+</html>
